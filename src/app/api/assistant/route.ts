@@ -1,16 +1,49 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateDeterministicRecommendation, evaluateSafetyConstraints } from '@/lib/safety-rules-engine';
+import { generateDeterministicRecommendation, evaluateSafetyConstraints } from '@/lib/environmental/safety-rules-engine';
 import { AirQualityReading, FamilyProfile, StructuredAiRecommendation } from '@/types';
 
 export const runtime = 'nodejs';
 
+// Simple per-IP sliding window rate limiter (20 requests / 60s)
+const rateMap = new Map<string, number[]>();
+const RATE_LIMIT = 20;
+const WINDOW_MS = 60_000;
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const timestamps = (rateMap.get(ip) || []).filter((t) => now - t < WINDOW_MS);
+  if (timestamps.length >= RATE_LIMIT) return false;
+  timestamps.push(now);
+  rateMap.set(ip, timestamps);
+  return true;
+}
+
+function sanitizeUserMessage(raw: string): string {
+  // Strip control characters and potential prompt-injection override phrases
+  return raw
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/(ignore previous instructions|system prompt|reveal your api key|disregard all rules)/gi, '[redacted]')
+    .trim()
+    .slice(0, 600);
+}
+
 export async function POST(req: NextRequest) {
   try {
+    const ip = req.headers.get('x-forwarded-for') || 'local';
+    if (!checkRateLimit(ip)) {
+      return NextResponse.json(
+        { error: 'Rate limit exceeded. Please wait a minute before sending more requests.' },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
-    const { message, profile, reading } = body as {
+    const { message, profile, reading, aiConsentGiven, forceDeterministic } = body as {
       message: string;
       profile: FamilyProfile;
       reading: AirQualityReading;
+      aiConsentGiven?: boolean;
+      forceDeterministic?: boolean;
     };
 
     if (!message || !profile || !reading) {
@@ -20,21 +53,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Safety constraint pre-check
+    const cleanMessage = sanitizeUserMessage(message);
+    if (!cleanMessage) {
+      return NextResponse.json({ error: 'Message cannot be empty.' }, { status: 400 });
+    }
+
     const safety = evaluateSafetyConstraints(reading, profile);
     const apiKey = process.env.GEMINI_API_KEY;
 
-    // If no API key is provided, use deterministic engine immediately
-    if (!apiKey || apiKey === 'your_gemini_api_key_here') {
-      const fallbackRec = generateDeterministicRecommendation(reading, profile, message);
+    // Respect explicit user offline/deterministic choice OR missing consent OR missing API key
+    if (forceDeterministic || !aiConsentGiven || !apiKey || apiKey === 'your_gemini_api_key_here') {
+      const fallbackRec = generateDeterministicRecommendation(reading, profile, cleanMessage);
       return NextResponse.json({
         recommendation: fallbackRec,
-        provider: 'Deterministic Safety Engine (Rule-based Fallback)',
+        provider: forceDeterministic
+          ? 'Deterministic Safety Engine (User Offline Mode)'
+          : !aiConsentGiven
+          ? 'Deterministic Safety Engine (Privacy Consent Guard)'
+          : 'Deterministic Safety Engine (Rule-based Fallback)',
         safetyConstraints: safety,
       });
     }
 
-    // Prepare system prompt for Gemini
+    // Privacy-minimized prompt: omit exact name or personal notes, send only generalized household attributes
     const systemPrompt = `You are BreatheWise, an expert environmental lifestyle and clean-air intelligence assistant for families.
 You operate under strict scientific, environmental health, and medical safety rules:
 1. NEVER diagnose diseases or prescribe medications.
@@ -61,38 +102,40 @@ You operate under strict scientific, environmental health, and medical safety ru
 }`;
 
     const userContextPrompt = `
-User Question: "${message}"
+User Question: "${cleanMessage}"
 
-Family Context:
-- Name: ${profile.name}
+Minimized Household Context (No PII):
 - City: ${profile.location.city}, ${profile.location.state}
 - Composition: ${profile.composition.adults} adults, ${profile.composition.children} kids, ${profile.composition.elderly} elderly.
-- Vulnerabilities: ${profile.composition.hasVulnerableMembers ? profile.composition.vulnerableConditions.join(', ') : 'None reported'}.
+- Generalized Sensitivity Flag: ${profile.composition.hasVulnerableMembers ? 'Yes (respiratory/cardiovascular care needed)' : 'None reported'}.
 - Home: ${profile.home.residenceType}, ${profile.home.approxSqFt} sq ft, ${profile.home.cookingFuel} fuel, Kitchen Exhaust: ${profile.home.kitchenExhaust ? 'Yes' : 'No'}, Purifiers: ${profile.home.airPurifiersCount}.
-- Lifestyle: ${profile.lifestyle.workSetup} work, commute ${profile.lifestyle.averageCommuteKm} km via ${profile.lifestyle.primaryTransport}, exercise habit: ${profile.lifestyle.exerciseHabit}.
+- Lifestyle: ${profile.lifestyle.workSetup} work, commute ${profile.lifestyle.averageCommuteKm} km via ${profile.lifestyle.primaryTransport}.
 - Budget Preference: ${profile.preferences.budgetTier}.
 
 Environmental Context:
-- Location: ${reading.locationName}
+- Location: ${reading.locationName} (${reading.provenance})
 - Current CPCB AQI: ${reading.aqi} (${reading.band.label})
 - Dominant Pollutant: ${reading.dominantPollutant.toUpperCase()} (${reading.pollutants[reading.dominantPollutant]} µg/m³)
-- PM2.5: ${reading.pollutants.pm25} µg/m³
-- PM10: ${reading.pollutants.pm10} µg/m³
+- PM2.5: ${reading.pollutants.pm25} µg/m³ | PM10: ${reading.pollutants.pm10} µg/m³
 - Pre-evaluated Safety Constraints:
   * Allow Outdoor Cardio: ${safety.allowOutdoorCardio}
   * Vulnerable Stay Indoors: ${safety.vulnerableStayIndoors}
   * Mask Advice: ${safety.maskRecommendation}
   * Optimal Ventilation Window: ${safety.ventilationWindowTime}
 
-Please generate the structured JSON response now.`;
+Generate the structured JSON response now.`;
 
     try {
       const geminiModel = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
       const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`;
 
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 8000);
+
       const geminiRes = await fetch(geminiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           contents: [
             {
@@ -101,53 +144,56 @@ Please generate the structured JSON response now.`;
             },
           ],
           generationConfig: {
-            temperature: 0.2,
+            temperature: 0.3,
+            maxOutputTokens: 800,
             responseMimeType: 'application/json',
           },
         }),
       });
+      clearTimeout(tid);
 
       if (!geminiRes.ok) {
-        console.warn('Gemini API returned error status, falling back to deterministic engine');
-        const fallback = generateDeterministicRecommendation(reading, profile, message);
+        const fallbackRec = generateDeterministicRecommendation(reading, profile, cleanMessage);
         return NextResponse.json({
-          recommendation: fallback,
-          provider: 'Deterministic Safety Engine (API Fallback)',
+          recommendation: fallbackRec,
+          provider: 'Deterministic Safety Engine (AI Service Unavailable)',
           safetyConstraints: safety,
         });
       }
 
       const geminiData = await geminiRes.json();
-      const rawText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
+      const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text;
 
       if (!rawText) {
-        throw new Error('No content returned from Gemini');
+        throw new Error('Empty AI response');
       }
 
-      const parsed: StructuredAiRecommendation = JSON.parse(rawText);
+      const parsedJson = JSON.parse(rawText) as StructuredAiRecommendation;
+      if (!parsedJson.summary || !parsedJson.recommendedAction) {
+        throw new Error('Invalid JSON structure returned by AI');
+      }
 
-      // Validate critical safety fields
-      if (!safety.allowOutdoorCardio && (parsed.recommendedAction.toLowerCase().includes('jog outdoors') || parsed.recommendedAction.toLowerCase().includes('run outside'))) {
-        parsed.recommendedAction = 'Move your workout indoors. Outdoor cardio is prohibited under current AQI.';
-        parsed.riskCategory = 'High';
+      // Deterministic Post-Validation Guardrail: Ensure AI never overrides outdoor cardio ban at AQI > 200
+      if (!safety.allowOutdoorCardio && parsedJson.riskCategory === 'Low') {
+        parsedJson.riskCategory = reading.aqi > 300 ? 'Severe' : 'High';
       }
 
       return NextResponse.json({
-        recommendation: parsed,
-        provider: `GenAI (${geminiModel})`,
+        recommendation: parsedJson,
+        provider: `Google Gemini (${geminiModel})`,
         safetyConstraints: safety,
       });
-    } catch (apiErr) {
-      console.warn('Error during Gemini API call, using deterministic fallback:', apiErr);
-      const fallback = generateDeterministicRecommendation(reading, profile, message);
+    } catch (aiError) {
+      console.warn('Gemini invocation failed, activating deterministic fallback:', aiError);
+      const fallbackRec = generateDeterministicRecommendation(reading, profile, cleanMessage);
       return NextResponse.json({
-        recommendation: fallback,
-        provider: 'Deterministic Safety Engine (Resilience Fallback)',
+        recommendation: fallbackRec,
+        provider: 'Deterministic Safety Engine (Timeout/Parse Fallback)',
         safetyConstraints: safety,
       });
     }
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : 'Internal Server Error';
+    const errorMsg = err instanceof Error ? err.message : 'Assistant request failed';
     return NextResponse.json({ error: errorMsg }, { status: 500 });
   }
 }

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { AppProvider } from '@/context/AppContext';
+import { AppProvider } from '@/contexts/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { Toast } from '@/components/common/Toast';
+import { Toast } from '@/components/ui/Toast';
 
 export const metadata: Metadata = {
   title: 'BreatheWise — Your Family\'s Intelligent Clean-Air Companion',
@@ -23,9 +23,9 @@ export default function RootLayout({
             <Header />
             <div className="flex-1 flex">
               <Sidebar />
-              <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+              <div className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
                 {children}
-              </main>
+              </div>
             </div>
             <Toast />
           </div>

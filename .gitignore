@@ -9,6 +9,8 @@
 
 # production
 /build
+tsconfig.tsbuildinfo
+.data/
 
 # environment files
 .env.local

@@ -1,17 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useApp } from '@/context/AppContext';
-import { DashboardModule } from '@/components/modules/DashboardModule';
-import { PlannerModule } from '@/components/modules/PlannerModule';
-import { AssistantModule } from '@/components/modules/AssistantModule';
-import { IndoorModule } from '@/components/modules/IndoorModule';
-import { SustainableModule } from '@/components/modules/SustainableModule';
-import { SimulatorModule } from '@/components/modules/SimulatorModule';
-import { ProgressModule } from '@/components/modules/ProgressModule';
-import { CommunityModule } from '@/components/modules/CommunityModule';
-import { LearnModule } from '@/components/modules/LearnModule';
-import { ProfileModule } from '@/components/modules/ProfileModule';
+import dynamic from 'next/dynamic';
+import { useApp } from '@/contexts/AppContext';
+import { DashboardModule } from '@/features/air-intelligence/components/DashboardModule';
 import { MobileNav } from '@/components/layout/MobileNav';
 import {
   LayoutDashboard,
@@ -24,30 +16,90 @@ import {
   Users,
   BookOpen,
   UserCog,
+  Navigation,
+  Bell,
   X,
 } from 'lucide-react';
 
+// Code-split secondary modules via next/dynamic for fast initial bundle loading
+const ModuleLoader = () => (
+  <div className="max-w-5xl mx-auto p-12 text-center text-xs font-semibold text-slate-400 animate-pulse">
+    Loading BreatheWise module...
+  </div>
+);
+
+const PlannerModule = dynamic(
+  () => import('@/features/exposure-planner/components/PlannerModule').then((m) => m.PlannerModule),
+  { loading: ModuleLoader }
+);
+const AssistantModule = dynamic(
+  () => import('@/features/ai-assistant/components/AssistantModule').then((m) => m.AssistantModule),
+  { loading: ModuleLoader }
+);
+const IndoorModule = dynamic(
+  () => import('@/features/indoor-air/components/IndoorModule').then((m) => m.IndoorModule),
+  { loading: ModuleLoader }
+);
+const RoutePlannerModule = dynamic(
+  () => import('@/features/route-planner/components/RoutePlannerModule').then((m) => m.RoutePlannerModule),
+  { loading: ModuleLoader }
+);
+const AlertsModule = dynamic(
+  () => import('@/features/pollution-alerts/components/AlertsModule').then((m) => m.AlertsModule),
+  { loading: ModuleLoader }
+);
+const SustainableModule = dynamic(
+  () => import('@/features/impact-tracker/components/SustainableModule').then((m) => m.SustainableModule),
+  { loading: ModuleLoader }
+);
+const SimulatorModule = dynamic(
+  () => import('@/features/impact-tracker/components/SimulatorModule').then((m) => m.SimulatorModule),
+  { loading: ModuleLoader }
+);
+const ProgressModule = dynamic(
+  () => import('@/features/impact-tracker/components/ProgressModule').then((m) => m.ProgressModule),
+  { loading: ModuleLoader }
+);
+const CommunityModule = dynamic(
+  () => import('@/features/community/components/CommunityModule').then((m) => m.CommunityModule),
+  { loading: ModuleLoader }
+);
+const LearnModule = dynamic(
+  () => import('@/features/learning-centre/components/LearnModule').then((m) => m.LearnModule),
+  { loading: ModuleLoader }
+);
+const ProfileModule = dynamic(
+  () => import('@/features/family-profile/components/ProfileModule').then((m) => m.ProfileModule),
+  { loading: ModuleLoader }
+);
+
 export default function HomePage() {
-  const { activeTab, setActiveTab } = useApp();
+  const { activeTab, setActiveTab, t } = useApp();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   const navItems = [
-    { id: 'dashboard', label: 'Air Intelligence', icon: LayoutDashboard },
-    { id: 'planner', label: 'Daily Air Plan', icon: CalendarClock },
-    { id: 'assistant', label: 'BreatheWise AI', icon: Sparkles },
-    { id: 'indoor', label: 'Indoor Air Audit', icon: Home },
-    { id: 'sustainable', label: 'Sustainable Choices', icon: Leaf },
-    { id: 'simulator', label: 'Impact Simulator', icon: Calculator },
-    { id: 'progress', label: 'Family Progress', icon: Award },
-    { id: 'community', label: 'Community Hub', icon: Users },
-    { id: 'learn', label: 'Learning Centre', icon: BookOpen },
-    { id: 'profile', label: 'Family Profile', icon: UserCog },
+    { id: 'dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
+    { id: 'routes', label: t.nav.routes, icon: Navigation },
+    { id: 'alerts', label: t.nav.alerts, icon: Bell },
+    { id: 'planner', label: t.nav.planner, icon: CalendarClock },
+    { id: 'assistant', label: t.nav.assistant, icon: Sparkles },
+    { id: 'indoor', label: t.nav.indoor, icon: Home },
+    { id: 'sustainable', label: t.nav.sustainable, icon: Leaf },
+    { id: 'simulator', label: t.nav.simulator, icon: Calculator },
+    { id: 'progress', label: t.nav.progress, icon: Award },
+    { id: 'community', label: t.nav.community, icon: Users },
+    { id: 'learn', label: t.nav.learn, icon: BookOpen },
+    { id: 'profile', label: t.nav.profile, icon: UserCog },
   ];
 
   const renderModule = () => {
     switch (activeTab) {
       case 'dashboard':
         return <DashboardModule />;
+      case 'routes':
+        return <RoutePlannerModule />;
+      case 'alerts':
+        return <AlertsModule />;
       case 'planner':
         return <PlannerModule />;
       case 'assistant':
@@ -72,15 +124,18 @@ export default function HomePage() {
   };
 
   return (
-    <div className="relative min-h-[calc(100vh-140px)]">
+    <main id="main-content" className="relative min-h-[calc(100vh-140px)]" aria-live="polite">
       {renderModule()}
 
-      {/* Mobile Bottom Navigation */}
       <MobileNav onOpenMenu={() => setMobileDrawerOpen(true)} />
 
-      {/* Mobile Drawer Modal for all modules */}
       {mobileDrawerOpen && (
-        <div className="md:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end">
+        <div
+          className="md:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile Navigation Menu"
+        >
           <div className="w-72 bg-white dark:bg-slate-900 h-full p-5 space-y-4 shadow-2xl flex flex-col justify-between overflow-y-auto">
             <div>
               <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
@@ -89,7 +144,8 @@ export default function HomePage() {
                 </span>
                 <button
                   onClick={() => setMobileDrawerOpen(false)}
-                  className="p-1 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  aria-label="Close Navigation Menu"
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -112,7 +168,7 @@ export default function HomePage() {
                           : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <Icon className="h-4 w-4" />
+                      <Icon className="h-4 w-4" aria-hidden="true" />
                       <span>{item.label}</span>
                     </button>
                   );
@@ -120,12 +176,12 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-400 text-center">
-              BreatheWise v1.0 • PromptWars Edition
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-400">
+              BreatheWise — Clean-Air Intelligence
             </div>
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }
