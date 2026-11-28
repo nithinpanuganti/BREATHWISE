@@ -8,6 +8,8 @@
 1. [Executive Summary & Problem Statement](#1-executive-summary--problem-statement)
 2. [Product Identity & Positioning](#2-product-identity--positioning)
 3. [System Architecture & Data Topology](#3-system-architecture--data-topology)
+   - [3.1 High-Level Data Flow Topology](#31-high-level-data-flow-topology)
+   - [3.2 Repository Directory & File Structure](#32-repository-directory--file-structure)
 4. [Mathematical & Scientific Formulations](#4-mathematical--scientific-formulations)
    - [4.1 Indian CPCB 6-Band Sub-Index Interpolation](#41-indian-cpcb-6-band-sub-index-interpolation)
    - [4.2 Diurnal Atmospheric Boundary Layer Inversion Model](#42-diurnal-atmospheric-boundary-layer-inversion-model)
@@ -56,6 +58,8 @@ Urban centers across South Asia and global metropolitan areas routinely experien
 
 ## 3. System Architecture & Data Topology
 
+### 3.1 High-Level Data Flow Topology
+
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                                CLIENT BROWSER TIER                                     │
@@ -98,6 +102,70 @@ Urban centers across South Asia and global metropolitan areas routinely experien
 │ • CPCB CAAQMS Station Registry      │        │ • Model ID: gemini-2.0-flash            │
 │ • Realistic Simulated Smog Engine   │        │ • Response Mode: Structured JSON Schema │
 └─────────────────────────────────────┘        └─────────────────────────────────────────┘
+```
+
+### 3.2 Repository Directory & File Structure
+
+```text
+BREATHEWISE/
+├── .env.example                     # Environment template for GEMINI_API_KEY & upstream providers
+├── .gitignore                       # Git exclusions (node_modules, .next, .env.local, build artifacts)
+├── next-env.d.ts                    # Next.js TypeScript declarations
+├── next.config.mjs                  # Next.js build and runtime configuration
+├── package.json                     # Dependencies, scripts (dev, build, start, lint, test)
+├── package-lock.json                # Deterministic dependency lockfile
+├── postcss.config.mjs               # PostCSS & Tailwind processing pipeline
+├── README.md                        # Industrial-grade engineering specification & documentation
+├── start.bat                        # Automated Windows one-click environment launcher
+├── tailwind.config.ts               # Custom typography, glassmorphism tokens, and responsive breakpoints
+├── test.bat                         # Automated Windows test runner (headless execution)
+├── test-suite.ts                    # TypeScript verification test harness (21 automated assertions)
+├── tsconfig.json                    # Strict TypeScript compiler options & `@/*` path mapping
+└── src/
+    ├── app/                         # Next.js 15 App Router root
+    │   ├── api/                     # Backend Server-Side Route Handlers
+    │   │   ├── air-quality/
+    │   │   │   └── route.ts         # Multi-provider adapter, diurnal modeling & CPCB interpolation API
+    │   │   └── assistant/
+    │   │       └── route.ts         # Gemini 2.0 Flash service, deterministic fallback & safety guardrails
+    │   ├── globals.css              # Custom Tailwind utilities, glass-morphism classes & CSS variables
+    │   ├── layout.tsx               # Root HTML document, Google Fonts (Plus Jakarta Sans, JetBrains Mono)
+    │   └── page.tsx                 # Single-page dynamic modular shell mounting all 10 modules
+    │
+    ├── components/                  # Enterprise Modular Component System
+    │   ├── common/
+    │   │   └── Toast.tsx            # Floating toast notification dispatcher & dismissal UI
+    │   ├── dashboard/               # Spatial Intelligence & Analytics Visualizations
+    │   │   ├── AnalyticsTrio.tsx    # Segmented hourly AQI bar chart, source apportionment & wind rose
+    │   │   └── SpatialUrbanCorridor.tsx # 3D isometric urban corridor canvas with floating tactile orbs
+    │   ├── layout/                  # Navigation Shell & Application Chrome
+    │   │   ├── Header.tsx           # Global app header with location selector, live clock & status pill
+    │   │   ├── MobileNav.tsx        # Responsive bottom drawer navigation for handheld devices
+    │   │   └── Sidebar.tsx          # Collapsible desktop navigation rail with module indicators
+    │   └── modules/                 # Complete Functional Application Feature Modules (A-J)
+    │       ├── AssistantModule.tsx  # Module C: GenAI conversational air-quality advisor & cards
+    │       ├── CommunityModule.tsx  # Module I: Collective action, community hubs & carpooling circles
+    │       ├── DashboardModule.tsx  # Module B: Primary intelligence command center & vulnerability alerts
+    │       ├── IndoorModule.tsx     # Module E: Room-by-room indoor sanctuary audit & HEPA calculations
+    │       ├── LearnModule.tsx      # Module J: Peer-reviewed knowledge base, FAQs & myth busters
+    │       ├── PlannerModule.tsx    # Module D: Exposure-aware diurnal daily routine planner
+    │       ├── ProfileModule.tsx    # Module A: Vulnerability onboarding, lifestyle & persona switcher
+    │       ├── ProgressModule.tsx   # Module H: Longitudinal streak tracking, lung savings & badge rewards
+    │       ├── SimulatorModule.tsx  # Module G: Interactive what-if environmental impact calculator
+    │       └── SustainableModule.tsx # Module F: Cost-benefit sustainable alternative recommendations
+    │
+    ├── context/
+    │   └── AppContext.tsx           # Global React Context provider, LocalStorage sync & event state
+    │
+    ├── lib/                         # Mathematical, Scientific & Analytical Engines
+    │   ├── air-quality-service.ts   # Multi-provider registry, Open-Meteo integration & diurnal model
+    │   ├── cpcb-aqi.ts              # Indian CPCB 6-band piecewise linear interpolation & breakpoint tables
+    │   ├── emission-factors.ts      # ARAI / IPCC / CEA activity-based emission factor calculators
+    │   ├── profiles-preset.ts       # 5 Competition Personas (Profiles A-E) with differentiated baselines
+    │   └── safety-rules-engine.ts   # Deterministic safety rule evaluator & routine schedule generator
+    │
+    └── types/
+        └── index.ts                 # Type-safe TypeScript interfaces, data models & union definitions
 ```
 
 ---
