@@ -6,6 +6,7 @@ import {
   calculateRequiredCadr,
   evaluateRoomAssessment,
   getFilterStatus,
+  getVerifiedIaqHacks,
 } from '@/lib/environmental/indoor-calculator';
 import type { IndoorRoomConfig } from '@/types';
 import {
@@ -522,6 +523,43 @@ export function IndoorModule() {
           </div>
         </div>
       )}
+
+      {/* Evidence-Based Low-Cost IAQ Hacks & DIY Corsi-Rosenthal Guide */}
+      <div className="glass-panel p-6 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <div>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            Verified Low-Cost Indoor Clean-Air Hacks & Myth Busters
+          </h3>
+          <p className="text-xs text-slate-500">
+            Calibrated for your calculated room volume ({cadrResult.volumeCubicMeters} m³)
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {getVerifiedIaqHacks(cadrResult.volumeCubicMeters).map((hack) => (
+            <div
+              key={hack.title}
+              className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col justify-between space-y-3"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+                    {hack.tag}
+                  </span>
+                  <span className="text-[10px] font-semibold text-slate-500">{hack.cost}</span>
+                </div>
+                <h4 className="text-xs font-bold text-slate-900 dark:text-white">{hack.title}</h4>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">{hack.description}</p>
+                <ul className="space-y-1 text-[11px] text-slate-500 list-disc pl-4">
+                  {hack.steps.map((s, idx) => (
+                    <li key={idx}>{s}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

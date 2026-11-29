@@ -43,12 +43,12 @@ During severe urban pollution and winter smog episodes, PM2.5 concentrations fre
 
 ### Family & Home Protection
 - **Personal Exposure Planner** *(Implemented)*: Rule-driven morning, afternoon, and evening schedules tailored to family vulnerabilities, with custom task creation, completion/skip tracking, and persistent streaks.
-- **Indoor Air Intelligence** *(Implemented)*: Custom room configuration, Room Volume & CADR/ACH Air Purifier Calculator, HEPA filter replacement tracker, and a transparent questionnaire-derived score (explicitly labeled as non-measured).
+- **Indoor Air Intelligence** *(Implemented)*: Custom room configuration, Room Volume & CADR/ACH Air Purifier Calculator, DIY Corsi-Rosenthal MERV-13 CADR & evidence-based IAQ hacks, HEPA filter replacement tracker, and a transparent questionnaire-derived score (explicitly labeled as non-measured).
 - **AI Clean-Air Assistant** *(Implemented)*: Structured JSON recommendations via Google Gemini 2.0 Flash (`GEMINI_API_KEY` optional), gated behind explicit user consent, with prompt-injection sanitization, rate limiting, and an offline deterministic safety fallback.
 - **Family Profile & Presets** *(Implemented)*: Local-first household profile configuration plus 5 preset personas (Profiles A–E) for testing varied vulnerability and budget constraints.
 
 ### Impact, Community & Accessibility
-- **Environmental Impact Tracker & Simulator** *(Implemented)*: Activity logger for transport shifts and household energy actions, daily/weekly/monthly/total estimated CO₂e savings, interactive What-If simulator, and CSV report export.
+- **Environmental Impact Tracker & Simulator** *(Implemented)*: Activity logger for transport shifts and household energy actions, daily/weekly/monthly/total estimated CO₂e savings, EPA inhaled PM2.5 dose & Berkeley Earth cigarette-equivalence model, interactive What-If simulator, and CSV report export.
 - **Regional Languages & Accessibility** *(Implemented)*: Live switching across **English (`en`)**, **Hindi (`hi`)**, **Telugu (`te`)**, and **Kannada (`kn`)**, skip-to-content link, `aria-live` updates, non-color-only AQI symbols, and reduced-motion support.
 - **Learning Centre** *(Implemented)*: Educational guides covering PM2.5 vs PM10, mask efficacy, and indoor pollution sources.
 - **Community Clean-Air Network** *(Partially Implemented)*: Server-persisted circles and anonymized pollution incident reports via `/api/community` backed by local `.data/community-store.json` (in-memory fallback on read-only serverless hosts until connected to a managed database).
@@ -132,14 +132,15 @@ BREATHWISE/
 │   │                              # impact-tracker, learning-centre, family-profile, ai-assistant)
 │   ├── lib/
 │   │   ├── constants/             # Translations (en/hi/te/kn) and preset personas
-│   │   └── environmental/         # CPCB AQI, safety rules, CADR, alerts, and emission calculators
+│   │   ├── environmental/         # CPCB AQI, safety rules, CADR, alerts, and emission calculators
+│   │   └── security/              # PII scrubber and prompt-injection guardrails
 │   ├── services/
-│   │   ├── providers/             # Open-Meteo adapters, Haversine distance, and TTL cache
+│   │   ├── providers/             # Open-Meteo adapters, Haversine distance, and bounded LRU+TTL cache
 │   │   └── storage/               # Versioned localStorage schema migration (v2)
 │   └── types/                     # Shared TypeScript interfaces and domain models
 ├── tests/
 │   └── unit/
-│       └── test-suite.ts          # 30-assertion automated unit test suite
+│       └── test-suite.ts          # 34-assertion automated unit test suite
 ├── .env.example                   # Environment variable template (placeholders only)
 ├── package.json                   # Scripts and dependencies
 ├── start.bat                      # Windows one-click development launcher
@@ -217,7 +218,7 @@ For full formulas and limitations, see [docs/DATA_SOURCES.md](docs/DATA_SOURCES.
 Run the automated test suite and static verification commands from the project root:
 
 ```bash
-# Run 30 unit assertions across 15 test suites
+# Run 34 unit assertions across 16 test suites
 npm test
 
 # Run strict TypeScript type-checking
@@ -227,7 +228,7 @@ npx tsc --noEmit
 npm run build
 ```
 
-Test coverage in `tests/unit/test-suite.ts` includes CPCB 6-band mapping, fractional breakpoint continuity, data sufficiency validation, indoor CADR/filter calculations, alert triggers & quiet hours, 4-language translations, emission formulas, safety constraints, and 5 family personas.
+Test coverage in `tests/unit/test-suite.ts` includes CPCB 6-band mapping, fractional breakpoint continuity, data sufficiency validation, indoor CADR/DIY Corsi-Rosenthal & filter calculations, EPA inhaled dose & cigarette equivalence, LRU cache eviction, PII scrubbing & prompt-injection guards, alert triggers & quiet hours, 4-language translations, emission formulas, safety constraints, and 5 family personas.
 
 ---
 
@@ -235,7 +236,7 @@ Test coverage in `tests/unit/test-suite.ts` includes CPCB 6-band mapping, fracti
 
 - **Server-Side Secrets**: `GEMINI_API_KEY` is read exclusively in `src/app/api/assistant/route.ts` and never bundled into client code.
 - **Explicit Consent**: Browser geolocation requires user action, and external Gemini AI sharing is disabled until the user explicitly grants consent.
-- **Input & Abuse Controls**: Assistant inputs are sanitized and rate-limited (`20 requests/minute` per IP); community report photo uploads validate MIME type (`PNG`, `JPEG`, `WEBP`) and size (`< 400 KB`).
+- **Input & Abuse Controls**: Assistant inputs pass through prompt-injection detection and automatic PII scrubbing (emails, phone numbers, street addresses) alongside per-IP rate limiting (`20 requests/minute`); community report photo uploads validate MIME type (`PNG`, `JPEG`, `WEBP`) and size (`< 400 KB`).
 - **Local-First Data**: Family profiles, saved locations, indoor rooms, and impact logs remain in browser `localStorage` (`v2` schema).
 
 ---

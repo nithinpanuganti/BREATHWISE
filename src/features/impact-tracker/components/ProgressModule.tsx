@@ -2,7 +2,11 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
-import { calculateTransportImpact } from '@/lib/environmental/emission-factors';
+import {
+  calculateTransportImpact,
+  calcInhaledDoseUg,
+  calcCigaretteEquivalence,
+} from '@/lib/environmental/emission-factors';
 import type { ImpactActivityLog } from '@/types';
 import {
   Award,
@@ -16,7 +20,13 @@ import {
 } from 'lucide-react';
 
 export function ProgressModule() {
-  const { tasks, taskHistory, profile, impactLogs, addImpactLog, removeImpactLog, showToast } = useApp();
+  const { tasks, taskHistory, profile, reading, impactLogs, addImpactLog, removeImpactLog, showToast } = useApp();
+
+  // EPA Inhaled Dose & Berkeley Earth Cigarette Equivalence (60 min brisk walk @ 15 L/min)
+  const unmaskedDoseUg = calcInhaledDoseUg(reading.pollutants.pm25, 15, 60, 0);
+  const n95DoseUg = calcInhaledDoseUg(reading.pollutants.pm25, 15, 60, 0.95);
+  const doseSavedUg = Math.max(0, Number((unmaskedDoseUg - n95DoseUg).toFixed(2)));
+  const cigarettesAvoided = calcCigaretteEquivalence(doseSavedUg);
 
   const [actType, setActType] = useState<'transport' | 'household'>('transport');
   const [actCategory, setActCategory] = useState('metro_rail');
@@ -174,6 +184,39 @@ export function ProgressModule() {
             </div>
           </div>
         ))}
+      </div>
+
+      {/* EPA Inhaled Dose & Berkeley Earth Cigarette Equivalence */}
+      <div className="glass-panel p-5 rounded-3xl border border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+        <div>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+            Personal Lung Exposure Model
+          </span>
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+            60-Min Outdoor Commute ({reading.locationName})
+          </h3>
+          <p className="text-[11px] text-slate-500 mt-1">
+            EPA formula: D = C × V_E × t × (1 − η) at PM2.5 {reading.pollutants.pm25} µg/m³.
+          </p>
+        </div>
+        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <span className="text-[11px] text-slate-500 block">Unmasked vs Well-Fitted N95</span>
+          <div className="text-lg font-black text-slate-900 dark:text-white">
+            {unmaskedDoseUg} µg → <span className="text-emerald-600">{n95DoseUg} µg</span>
+          </div>
+          <span className="text-[10px] text-slate-400">{doseSavedUg} µg PM2.5 blocked</span>
+        </div>
+        <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+          <span className="text-[11px] text-amber-800 dark:text-amber-300 block font-semibold">
+            Berkeley Earth Cigarette Equivalence
+          </span>
+          <div className="text-lg font-black text-amber-700 dark:text-amber-300">
+            ~{cigarettesAvoided} cigarettes avoided
+          </div>
+          <span className="text-[10px] text-amber-700/80 dark:text-amber-400/80">
+            Based on 330 µg PM2.5 = 1 cigarette
+          </span>
+        </div>
       </div>
 
       {/* Log New Activity Form */}

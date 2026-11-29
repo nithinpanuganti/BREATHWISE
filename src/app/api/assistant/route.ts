@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateDeterministicRecommendation, evaluateSafetyConstraints } from '@/lib/environmental/safety-rules-engine';
+import { guardPromptInjection } from '@/lib/security/sanitizer';
 import { AirQualityReading, FamilyProfile, StructuredAiRecommendation } from '@/types';
 
 export const runtime = 'nodejs';
@@ -16,15 +17,6 @@ function checkRateLimit(ip: string): boolean {
   timestamps.push(now);
   rateMap.set(ip, timestamps);
   return true;
-}
-
-function sanitizeUserMessage(raw: string): string {
-  // Strip control characters and potential prompt-injection override phrases
-  return raw
-    .replace(/[\u0000-\u001F\u007F]/g, ' ')
-    .replace(/(ignore previous instructions|system prompt|reveal your api key|disregard all rules)/gi, '[redacted]')
-    .trim()
-    .slice(0, 600);
 }
 
 export async function POST(req: NextRequest) {
@@ -53,7 +45,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const cleanMessage = sanitizeUserMessage(message);
+    const guard = guardPromptInjection(message);
+    if (!guard.safe) {
+      return NextResponse.json(
+        { error: guard.reason || 'Disallowed prompt pattern detected.' },
+        { status: 400 }
+      );
+    }
+    const cleanMessage = guard.sanitizedPrompt;
     if (!cleanMessage) {
       return NextResponse.json({ error: 'Message cannot be empty.' }, { status: 400 });
     }
@@ -69,8 +68,8 @@ export async function POST(req: NextRequest) {
         provider: forceDeterministic
           ? 'Deterministic Safety Engine (User Offline Mode)'
           : !aiConsentGiven
-          ? 'Deterministic Safety Engine (Privacy Consent Guard)'
-          : 'Deterministic Safety Engine (Rule-based Fallback)',
+            ? 'Deterministic Safety Engine (Privacy Consent Guard)'
+            : 'Deterministic Safety Engine (Rule-based Fallback)',
         safetyConstraints: safety,
       });
     }

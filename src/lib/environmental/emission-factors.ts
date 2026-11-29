@@ -219,3 +219,48 @@ export function calculateTransportImpact(
     sourceAttribution: 'ARAI 2023 Vehicle Lifecycle Benchmarks, BEE India & CEA CO2 Baseline Database v20.0.',
   };
 }
+
+// Berkeley Earth equivalence: ~22 µg/m³ for 24h ≈ 1 cigarette (~330 µg inhaled PM2.5)
+export const CIGARETTE_EQUIVALENCE_UG = 330;
+
+/**
+ * Calculate inhaled PM2.5 dose using EPA exposure model:
+ * D = C × (V_E / 1000) × (t / 60) × (1 - η) × 1000  (returns µg)
+ * @param concentrationUgM3 Ambient PM2.5 (µg/m³)
+ * @param ventilationRateLMin Minute ventilation rate (L/min, e.g. 6 rest, 15 walk, 35 cardio)
+ * @param durationMinutes Exposure duration in minutes
+ * @param filterEfficiency Filtration efficiency 0–1 (e.g. 0.95 for well-fitted N95)
+ */
+export function calcInhaledDoseUg(
+  concentrationUgM3: number,
+  ventilationRateLMin: number,
+  durationMinutes: number,
+  filterEfficiency: number = 0
+): number {
+  const c = Math.max(0, Number(concentrationUgM3) || 0);
+  const ve = Math.max(0.1, Number(ventilationRateLMin) || 6);
+  const t = Math.max(0, Number(durationMinutes) || 0);
+  const eta = Math.min(1, Math.max(0, Number(filterEfficiency) || 0));
+
+  const dose = c * (ve / 1000) * (t / 60) * (1 - eta) * 1000;
+  return Number(dose.toFixed(2));
+}
+
+/**
+ * Convert inhaled PM2.5 dose reduction (µg) to Berkeley Earth cigarette equivalence.
+ */
+export function calcCigaretteEquivalence(doseUg: number): number {
+  const safeDose = Math.max(0, Number(doseUg) || 0);
+  return Number((safeDose / CIGARETTE_EQUIVALENCE_UG).toFixed(2));
+}
+
+/**
+ * Calculate weekly CO2e abatement from replacing biomass heating with an electric heat pump.
+ */
+export function calcHeatingAbatementKg(hoursPerDay: number): number {
+  const h = Math.max(0, Number(hoursPerDay) || 0);
+  // Biomass (~2.1 kg CO2e/hr) vs Heat Pump (~0.35 kg CO2e/hr)
+  const weekly = h * 7 * (2.1 - 0.35);
+  return Number(weekly.toFixed(2));
+}
+

@@ -6,6 +6,7 @@ import type {
   PollutantValues,
 } from '@/types';
 import { calculateCpcbOverallAqi, getCpcbBand } from '@/lib/environmental/cpcb-aqi';
+import { LRUCache } from './lru-cache';
 
 export interface LocationCoordinates {
   id: string;
@@ -101,9 +102,9 @@ export const MONITORED_CITIES: Record<string, LocationCoordinates> = {
   },
 };
 
-// In-memory TTL Cache (5 minutes) + In-flight Deduplication
+// Bounded LRU + TTL Cache (100 entries, 5 minutes) + In-flight Deduplication
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const readingCache = new Map<string, { data: AirQualityReading; expiresAt: number }>();
+const readingCache = new LRUCache<AirQualityReading>(100, CACHE_TTL_MS);
 const inflightRequests = new Map<string, Promise<AirQualityReading | null>>();
 
 export function haversineDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -299,8 +300,8 @@ export async function fetchLiveOpenMeteoAirQuality(
 ): Promise<AirQualityReading | null> {
   const cacheKey = `${lat.toFixed(3)},${lon.toFixed(3)}`;
   const cached = readingCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return { ...cached.data, locationName: cityName, state: stateName, country: countryName };
+  if (cached) {
+    return { ...cached, locationName: cityName, state: stateName, country: countryName };
   }
 
   const existingInflight = inflightRequests.get(cacheKey);
@@ -490,7 +491,7 @@ export async function fetchLiveOpenMeteoAirQuality(
         nearbyStations: getNearbyStationsForCoordinates(lat, lon, false),
       };
 
-      readingCache.set(cacheKey, { data: reading, expiresAt: Date.now() + CACHE_TTL_MS });
+      readingCache.set(cacheKey, reading);
       return reading;
     } catch (err) {
       console.warn('Open-Meteo live air quality fetch failed:', err);

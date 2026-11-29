@@ -138,3 +138,74 @@ export function getFilterStatus(tracker: PurifierFilterTracker): {
 
   return { daysElapsed, daysRemaining, percentUsed, status };
 }
+
+export interface DiyCorsiRosenthalResult {
+  cadrCfm: number;
+  cadrM3h: number;
+  achieveAch: number;
+  minutesPerAirChange: number;
+}
+
+/**
+ * Calculate Clean Air Delivery Rate (CADR) for a DIY Corsi-Rosenthal MERV-13 box fan filter.
+ */
+export function calcCorsiRosenthalCadr(
+  roomVolumeM3: number = 40,
+  fanCfm: number = 400,
+  filterEfficiency: number = 0.95
+): DiyCorsiRosenthalResult {
+  const safeVol = Math.max(10, roomVolumeM3 || 40);
+  const cadrCfm = Math.round(fanCfm * filterEfficiency);
+  const cadrM3h = Math.round(cadrCfm * 1.69901);
+  const achieveAch = Number((cadrM3h / safeVol).toFixed(1));
+  const minutesPerAirChange = Number((60 / Math.max(0.1, achieveAch)).toFixed(1));
+
+  return { cadrCfm, cadrM3h, achieveAch, minutesPerAirChange };
+}
+
+export interface VerifiedIaqHack {
+  title: string;
+  tag: string;
+  description: string;
+  steps: string[];
+  cost: string;
+}
+
+export function getVerifiedIaqHacks(roomVolumeM3: number = 40): VerifiedIaqHack[] {
+  const cr = calcCorsiRosenthalCadr(roomVolumeM3);
+  return [
+    {
+      title: 'DIY Corsi-Rosenthal MERV-13 Box Filter',
+      tag: `Est. CADR: ${cr.cadrCfm} CFM (${cr.cadrM3h} m³/h)`,
+      description: `Delivers ~${cr.achieveAch} ACH (~1 air change every ${cr.minutesPerAirChange} min) for a ${roomVolumeM3} m³ room at a fraction of commercial purifier cost.`,
+      steps: [
+        'Use a standard 20" box fan and four 20×20×2" MERV-13 pleated HVAC filters.',
+        'Tape the four filters into a cube with airflow arrows pointing inward.',
+        'Seal a cardboard base on the bottom and tape the fan blowing upward on top.',
+      ],
+      cost: '₹3,000 – ₹4,500',
+    },
+    {
+      title: 'Strategic 4-ACH Inversion-Aligned Ventilation',
+      tag: 'Thermal Inversion Protocol',
+      description: 'Flush indoor CO₂ without pulling in peak nocturnal/morning smog.',
+      steps: [
+        'Keep exterior windows shut between 05:00–10:00 and after 19:00.',
+        'Cross-ventilate briefly for 15 minutes during 13:30–15:30 thermal mixing.',
+        'Run HEPA/DIY filtration on high for 30 minutes immediately after closing windows.',
+      ],
+      cost: 'Free',
+    },
+    {
+      title: 'Myth Buster: Houseplants vs PM2.5 Smog',
+      tag: 'Scientific Fact Check',
+      description: 'Potted houseplants do NOT meaningfully filter fine PM2.5 particulates.',
+      steps: [
+        'NASA clean-air studies tested VOCs in tiny sealed chambers, not urban PM2.5 smog.',
+        'Rely on mechanical MERV-13/HEPA filtration during high-AQI episodes.',
+      ],
+      cost: 'Saves money',
+    },
+  ];
+}
+
